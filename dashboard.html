@@ -1,0 +1,47 @@
+<script>
+    // ሰርቨሩን Render ላይ ሲጭኑት Render የሚሰጥዎትን ሊንክ እዚህ ይተኩት
+    const serverUrl = 'http://localhost:3000'; 
+
+    async function loadScreenshots() {
+        try {
+            const response = await fetch(`${serverUrl}/photos`);
+            const files = await response.json();
+            
+            const grid = document.getElementById('screenshot-grid');
+            grid.innerHTML = '';
+
+            if (files.length === 0) {
+                grid.innerHTML = '<p style="text-align:center; width:100%; color:#999;">እስካሁን ምንም የተላከ ፎቶ የለም...</p>';
+                return;
+            }
+
+            files.forEach(file => {
+                const parts = file.filename.replace('.jpg', '').split('_');
+                const pcName = parts[0] || 'Unknown PC';
+                
+                let timeStr = 'የማይታወቅ ሰዓት';
+                if (parts.length >= 3) {
+                    const date = parts[1];
+                    const time = parts[2];
+                    timeStr = `${date.substring(0,4)}/${date.substring(4,6)}/${date.substring(6,8)} - ${time.substring(0,2)}:${time.substring(2,4)}:${time.substring(4,6)}`;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <img src="${file.url}" alt="Screenshot" onclick="window.open(this.src, '_blank')">
+                    <div class="card-info">
+                        <div class="pc-name">🖥️ ኮምፒውተር፦ ${pcName}</div>
+                        <div class="time-stamp">🕒 ሰዓት፦ ${timeStr}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        } catch (error) {
+            console.error('መረጃ ማምጣት አልተቻለም፦', error);
+        }
+    }
+
+    loadScreenshots();
+    setInterval(loadScreenshots, 10000); // በየ 10 ሰከንዱ ራሱን ያድሳል
+</script>
