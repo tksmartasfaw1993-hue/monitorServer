@@ -23,10 +23,8 @@
 </div>
 
 <script>
-    // 💡 የእርስዎን [Render](https://render.com) ሊንክ እዚህ ያስገቡ
-    
-    // 💡 ትክክለኛውን የRender ሰርቨር ሊንክ ያስገቡ
-const serverUrl = 'https://monitor-server-zfpp.onrender.com';
+    // 💡 ማሻሻያ፦ የእርስዎን አዲሱን የሬንደር ሊንክ እዚህ ገብቷል
+    const serverUrl = 'https://onrender.com';
 
     async function loadDashboard() {
         try {
@@ -59,7 +57,7 @@ const serverUrl = 'https://monitor-server-zfpp.onrender.com';
                     const card = document.createElement('div');
                     card.className = 'card';
                     card.innerHTML = `
-                        <img src="${url}" onclick="window.open(this.src, '_blank')">
+                        <img src="${serverUrl}${url}" onclick="window.open(this.src, '_blank')">
                         <div class="card-info">ምስል ይመልከቱ</div>
                     `;
                     grid.appendChild(card);
@@ -74,7 +72,7 @@ const serverUrl = 'https://monitor-server-zfpp.onrender.com';
     }
 
     loadDashboard();
-    setInterval(loadDashboard, 10000);
+    setInterval(loadDashboard, 10000); // በየ 10 ሰከንዱ ራሱን ያድሳል
 </script>
 
 </body>

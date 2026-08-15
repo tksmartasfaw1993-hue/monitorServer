@@ -77,5 +77,5 @@ app.get('/photos', (req, res) => {
 app.use('/view', express.static(rootUploadDir));
 
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ሰርቨሩ በፖርት ${PORT} ላይ ስራ ጀምሯል...`);
+    console.log(`ሰርቨሩ በፖርት ${PORT} ላይ በሰላም ስራ ጀምሯል...`);
 });
