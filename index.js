@@ -1,7 +1,8 @@
 const express = require('express');
 const multer = require('multer');
 const cors = require('cors');
-const { S3Client, PutObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
+const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,78 +10,72 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// 1. የ Backblaze B2 / Amazon S3 ክላውድ ማገናኛ ቅንብር
-const s3 = new S3Client({
-    endpoint: "https://backblaze.com", // የእርስዎን የB2 Bucket Endpoint እዚህ ይተኩ
-    region: "us-east-005",
-    credentials: {
-        accessKeyId: "የእርስዎ_KEY_ID",
-        secretAccessKey: "የእርስዎ_APPLICATION_KEY"
+// ፎቶዎቹ የሚቀመጡበት ዋና ማህደር (uploads)
+const rootUploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(rootUploadDir)) {
+    fs.mkdirSync(rootUploadDir);
+}
+
+// ፎቶዎችን በኮምፒውተር/ሰራተኛ ስም ማህደር ውስጥ የማስቀመጫ ቅንብር
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        const pcName = req.headers['x-pc-name'] || 'Unknown_PC';
+        const pcDir = path.join(rootUploadDir, pcName);
+        
+        if (!fs.existsSync(pcDir)) {
+            fs.mkdirSync(pcDir, { recursive: true });
+        }
+        cb(null, pcDir);
+    },
+    filename: (req, file, cb) => {
+        cb(null, file.originalname);
     }
 });
-
-const BUCKET_NAME = "የእርስዎ_BUCKET_NAME";
-
-// ፎቶውን ለጊዜው በኮምፒውተሩ ራም (RAM Memory) ውስጥ ብቻ ተቀብሎ ወደ ክላውድ ለመጫን ማዘጋጀት
-const storage = multer.memoryStorage();
 const upload = multer({ storage: storage });
 
-// 2. ከ C# ሶፍትዌር የሚላከውን ፎቶ በኢንተርኔት ተቀብሎ ክላውድ ላይ መጫኛ መስመር (API)
-app.post('/upload', upload.single('file'), async (req, res) => {
+// መነሻ የዌብሳይት ማሳያ ገጽ
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'dashboard.html'));
+});
+
+// ከሰራተኛው ኮምፒውተር የሚላክ ፎቶ መቀበያ መስመር (API)
+app.post('/upload', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).send('ምንም ፎቶ አልተላከም!');
     }
-
-    try {
-        const fileName = req.file.originalname;
-
-        // ፎቶውን በቀጥታ ወደ ክላውድ ሰርቨር መላክ
-        const command = new PutObjectCommand({
-            Bucket: BUCKET_NAME,
-            Key: fileName,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype
-        });
-
-        await s3.send(command);
-        console.log(`አዲስ ፎቶ በኢንተርኔት ደርሶ ክላውድ ላይ ተጭኗል፦ ${fileName}`);
-        res.status(200).send('ፎቶው በተሳካ ሁኔታ ክላውድ ላይ አርፏል!');
-    } catch (error) {
-        console.error('ወደ ክላውድ መጫን አልተቻለም፦', error);
-        res.status(500).send('የሰርቨር ስህተት አጋጥሟል');
-    }
+    const pcName = req.headers['x-pc-name'] || 'Unknown_PC';
+    console.log(`ፎቶ ከተጠቃሚው [${pcName}] ደርሷል፦ ${req.file.originalname}`);
+    res.status(200).send('ፎቶው ተቀምጧል!');
 });
 
-// 3. እርስዎ ከስልክዎ ሆነው ፎቶዎቹን የሚያዩበት መስመር (Dashboard API)
-app.get('/photos', async (req, res) => {
-    try {
-        const command = new ListObjectsV2Command({
-            Bucket: BUCKET_NAME,
-            MaxKeys: 50 // የመጨረሻዎቹን 50 ፎቶዎች ብቻ ማምጣት
-        });
+// የሁሉንም ፒሲዎች ማህደሮች እና ፎቶዎች ለዳሽቦርዱ ማቅረቢያ
+app.get('/photos', (req, res) => {
+    if (!fs.existsSync(rootUploadDir)) {
+        return res.json([]);
+    }
 
-        const data = await s3.send(command);
-        
-        if (!data.Contents) {
-            return res.json([]);
+    const pcFolders = fs.readdirSync(rootUploadDir);
+    const result = [];
+
+    pcFolders.forEach(pc => {
+        const pcPath = path.join(rootUploadDir, pc);
+        if (fs.statSync(pcPath).isDirectory()) {
+            const photos = fs.readdirSync(pcPath).reverse();
+            photos.forEach(photo => {
+                result.push({
+                    pcName: pc,
+                    url: `/view/${pc}/${photo}`
+                });
+            });
         }
+    });
 
-        // ፋይሎቹን አዲስ የገቡት መጀመሪያ እንዲታዩ በቅደም ተከተል ማደራጀት
-        const filesList = data.Contents
-            .sort((a, b) => b.LastModified - a.LastModified)
-            .map(file => ({
-                filename: file.Key,
-                // የፎቶው ቀጥታ መመልከቻ የሊንክ አድራሻ
-                url: `https://backblazeb2.com{BUCKET_NAME}/${file.Key}`
-            }));
-
-        res.json(filesList);
-    } catch (error) {
-        console.error('ፋይሎችን ከክላውድ ማንበብ አልተቻለም፦', error);
-        res.status(500).send('ማንበብ አልተቻለም');
-    }
+    res.json(result);
 });
 
-app.listen(PORT, () => {
-    console.log(`ሰርቨሩ በፖርት ${PORT} ላይ በሰላም ስራ ጀምሯል...`);
+// ፎቶዎችን በቀጥታ በሊንክ ለማየት የሚያስችል ማስተካከያ
+app.use('/view', express.static(rootUploadDir));
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`ሰርቨሩ በፖርት ${PORT} ላይ ስራ ጀምሯል...`);
 });

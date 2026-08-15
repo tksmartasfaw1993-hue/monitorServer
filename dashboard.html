@@ -1,47 +1,81 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>የሰራተኞች ስክሪን ክትትል ማዕከል</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; }
+        h1 { color: #333; text-align: center; margin-bottom: 30px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .section-title { color: #007bff; border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-top: 40px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; margin-top: 15px; }
+        .card { background-color: white; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
+        .card img { width: 100%; height: auto; cursor: pointer; display: block; }
+        .card-info { padding: 10px; font-size: 13px; color: #555; text-align: center; background: #fafafa; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🖥️ የሰራተኞች የቀጥታ ኦንላይን ስክሪን መቆጣጠሪያ</h1>
+    <div id="dashboard-content">እየተጫነ ነው...</div>
+</div>
+
 <script>
-    // ሰርቨሩን Render ላይ ሲጭኑት Render የሚሰጥዎትን ሊንክ እዚህ ይተኩት
-    const serverUrl = 'http://localhost:3000'; 
+    // 💡 የእርስዎን [Render](https://render.com) ሊንክ እዚህ ያስገቡ
+    
+    // 💡 ትክክለኛውን የRender ሰርቨር ሊንክ ያስገቡ
+const serverUrl = 'https://monitor-server-zfpp.onrender.com';
 
-    async function loadScreenshots() {
+    async function loadDashboard() {
         try {
-            const response = await fetch(`${serverUrl}/photos`);
-            const files = await response.json();
+            const res = await fetch(`${serverUrl}/photos`);
+            const data = await res.json();
             
-            const grid = document.getElementById('screenshot-grid');
-            grid.innerHTML = '';
+            const container = document.getElementById('dashboard-content');
+            container.innerHTML = '';
 
-            if (files.length === 0) {
-                grid.innerHTML = '<p style="text-align:center; width:100%; color:#999;">እስካሁን ምንም የተላከ ፎቶ የለም...</p>';
+            if (data.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#888;">እስካሁን የተላከ ፎቶ የለም...</p>';
                 return;
             }
 
-            files.forEach(file => {
-                const parts = file.filename.replace('.jpg', '').split('_');
-                const pcName = parts[0] || 'Unknown PC';
-                
-                let timeStr = 'የማይታወቅ ሰዓት';
-                if (parts.length >= 3) {
-                    const date = parts[1];
-                    const time = parts[2];
-                    timeStr = `${date.substring(0,4)}/${date.substring(4,6)}/${date.substring(6,8)} - ${time.substring(0,2)}:${time.substring(2,4)}:${time.substring(4,6)}`;
-                }
-
-                const card = document.createElement('div');
-                card.className = 'card';
-                card.innerHTML = `
-                    <img src="${file.url}" alt="Screenshot" onclick="window.open(this.src, '_blank')">
-                    <div class="card-info">
-                        <div class="pc-name">🖥️ ኮምፒውተር፦ ${pcName}</div>
-                        <div class="time-stamp">🕒 ሰዓት፦ ${timeStr}</div>
-                    </div>
-                `;
-                grid.appendChild(card);
+            // በፒሲ ስም መከፋፈል
+            const grouped = {};
+            data.forEach(item => {
+                if (!grouped[item.pcName]) grouped[item.pcName] = [];
+                grouped[item.pcName].push(item.url);
             });
-        } catch (error) {
-            console.error('መረጃ ማምጣት አልተቻለም፦', error);
+
+            Object.keys(grouped).forEach(pc => {
+                const section = document.createElement('div');
+                section.innerHTML = `<h2 class="section-title">🖥️ ኮምፒውተር፦ ${pc}</h2>`;
+                
+                const grid = document.createElement('div');
+                grid.className = 'grid';
+
+                grouped[pc].forEach(url => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <img src="${url}" onclick="window.open(this.src, '_blank')">
+                        <div class="card-info">ምስል ይመልከቱ</div>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                section.appendChild(grid);
+                container.appendChild(section);
+            });
+        } catch (err) {
+            console.error('ስህተት ተፈጥሯል:', err);
         }
     }
 
-    loadScreenshots();
-    setInterval(loadScreenshots, 10000); // በየ 10 ሰከንዱ ራሱን ያድሳል
+    loadDashboard();
+    setInterval(loadDashboard, 10000);
 </script>
+
+</body>
+</html>
